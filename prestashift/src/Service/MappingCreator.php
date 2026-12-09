@@ -372,6 +372,9 @@ class MappingCreator
      * Countries the target does not have yet get both when the localization
      * step adds them.
      *
+     * The counts are of what changed: a country already in the zone is not
+     * counted as moved.
+     *
      * @return array ['moved' => int, 'activated' => int, 'deactivated' => int]
      */
     private function moveCountries($sourceZone, $targetZone)
@@ -380,24 +383,25 @@ class MappingCreator
         $byActive = [0 => [], 1 => []];
         $rows = $this->conn->query("SELECT `iso_code`, `active` FROM `{$this->prefix}country` WHERE `id_zone` = " . (int) $sourceZone)->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as $row) {
-            $target = Db::getInstance()->getRow("SELECT `id_country`, `active` FROM `" . _DB_PREFIX_ . "country`
+            $target = Db::getInstance()->getRow("SELECT `id_country`, `id_zone`, `active` FROM `" . _DB_PREFIX_ . "country`
                 WHERE `iso_code` = '" . pSQL($row['iso_code']) . "'", false);
             if (empty($target)) {
                 continue;
             }
             $active = (int) $row['active'] ? 1 : 0;
             $byActive[$active][] = (int) $target['id_country'];
+            if ((int) $target['id_zone'] !== (int) $targetZone) {
+                $result['moved']++;
+            }
             if ((int) $target['active'] !== $active) {
                 $result[$active ? 'activated' : 'deactivated']++;
             }
         }
         foreach ($byActive as $active => $ids) {
-            if (empty($ids)) {
-                continue;
+            if (!empty($ids)) {
+                Db::getInstance()->execute('UPDATE `' . _DB_PREFIX_ . 'country` SET `id_zone` = ' . (int) $targetZone . ', `active` = ' . (int) $active . '
+                    WHERE `id_country` IN (' . implode(',', $ids) . ')');
             }
-            Db::getInstance()->execute('UPDATE `' . _DB_PREFIX_ . 'country` SET `id_zone` = ' . (int) $targetZone . ', `active` = ' . (int) $active . '
-                WHERE `id_country` IN (' . implode(',', $ids) . ')');
-            $result['moved'] += count($ids);
         }
 
         return $result;
@@ -405,7 +409,7 @@ class MappingCreator
 
     /**
      * States of this shop (same ISO code in a country with the same ISO code)
-     * that were in the zone in the old shop.
+     * that were in the zone in the old shop and are in another one here.
      */
     private function moveStates($sourceZone, $targetZone)
     {
@@ -417,7 +421,8 @@ class MappingCreator
         foreach ($rows as $row) {
             $id = (int) Db::getInstance()->getValue("SELECT s.`id_state` FROM `" . _DB_PREFIX_ . "state` s
                 JOIN `" . _DB_PREFIX_ . "country` c ON c.`id_country` = s.`id_country`
-                WHERE s.`iso_code` = '" . pSQL($row['state_iso']) . "' AND c.`iso_code` = '" . pSQL($row['country_iso']) . "'", false);
+                WHERE s.`iso_code` = '" . pSQL($row['state_iso']) . "' AND c.`iso_code` = '" . pSQL($row['country_iso']) . "'
+                AND s.`id_zone` <> " . (int) $targetZone, false);
             if ($id > 0) {
                 $ids[] = $id;
             }
