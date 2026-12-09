@@ -374,14 +374,23 @@ var PrestaShift = {
         PrestaShift.checkSavedState();
     },
 
+    // Whether a box of the scope step was ticked. An unticked box with a
+    // hidden "0" field sends both values: the last one is the one that counts.
+    scopeOn: function (name) {
+        var on = false;
+        $.each(PrestaShift.scopeData || [], function (i, field) {
+            if (field.name === 'scope[' + name + ']') on = field.value == '1';
+        });
+        return on;
+    },
+
     loadZoneMapping: function () {
-        var carriersEnabled = false;
-        if (PrestaShift.scopeData) {
-            $.each(PrestaShift.scopeData, function (i, field) {
-                if (field.name === 'scope[carriers]' && field.value == '1') carriersEnabled = true;
-            });
+        // The countries follow the zones of the old shop through this map,
+        // so it is needed even when the carriers are not migrated
+        if (!PrestaShift.scopeOn('carriers') && !PrestaShift.scopeOn('zones_as_source')) {
+            $('#zone-mapping-area').hide();
+            return;
         }
-        if (!carriersEnabled) { $('#zone-mapping-area').hide(); return; }
 
         $('#zone-mapping-area').show();
         var allData = [];
@@ -407,6 +416,9 @@ var PrestaShift = {
     },
 
     renderZoneTable: function (sourceZones, localZones) {
+        // Creating zones is asked for in the scope step; without it a zone
+        // this shop does not have is skipped
+        var canCreate = PrestaShift.scopeOn('zones_as_source');
         var html = '<div class="ps-space-y-2">';
         $.each(sourceZones, function (i, source) {
             html += '<div class="ps-flex-between ps-p-3 ps-border ps-border-slate-200 ps-rounded-md ps-bg-slate-50">';
@@ -421,7 +433,7 @@ var PrestaShift = {
 
             // A zone this shop does not have is created, unless the merchant
             // picks another one or skips it
-            var match = 'new';
+            var match = canCreate ? 'new' : '';
             $.each(localZones, function (j, local) {
                 if (PrestaShift.sameName(local.name, source.name)) {
                     match = String(parseInt(local.id_zone, 10));
@@ -433,8 +445,10 @@ var PrestaShift = {
 
             html += '<div style="min-width: 250px;">';
             html += '<select name="zone_map[' + sourceId + ']" class="ps-input" style="height: 36px; padding: 4px 8px;">';
-            html += '<option value="">-- skip --</option>';
-            html += '<option value="new"' + (match === 'new' ? ' selected' : '') + '>+ ' + createLabel + '</option>';
+            html += '<option value=""' + (match === '' ? ' selected' : '') + '>-- skip --</option>';
+            if (canCreate) {
+                html += '<option value="new"' + (match === 'new' ? ' selected' : '') + '>+ ' + createLabel + '</option>';
+            }
             $.each(localZones, function (j, local) {
                 var localId = String(parseInt(local.id_zone, 10));
                 html += '<option value="' + localId + '"' + (localId === match ? ' selected' : '') + '>' + PrestaShift.escapeHtml(local.name) + '</option>';
@@ -605,14 +619,15 @@ var PrestaShift = {
             $messages.closest('.ps-checkbox-wrapper').css('opacity', '1');
         }
 
-        // Abandoned carts are part of the orders: no orders, no abandoned carts
-        var $abandoned = $form.find('input[type="checkbox"][name="scope[abandoned_carts]"]');
+        // Abandoned carts and the creation of order statuses belong to the
+        // orders: no orders, neither of them
+        var $orderOptions = $form.find('input[type="checkbox"][name="scope[abandoned_carts]"], input[type="checkbox"][name="scope[create_order_states]"]');
         if (!$orders.is(':checked')) {
-            $abandoned.prop('checked', false).prop('disabled', true);
-            $abandoned.closest('.ps-checkbox-wrapper').css('opacity', '0.5');
+            $orderOptions.prop('checked', false).prop('disabled', true);
+            $orderOptions.closest('.ps-checkbox-wrapper').css('opacity', '0.5');
         } else {
-            $abandoned.prop('disabled', false);
-            $abandoned.closest('.ps-checkbox-wrapper').css('opacity', '1');
+            $orderOptions.prop('disabled', false);
+            $orderOptions.closest('.ps-checkbox-wrapper').css('opacity', '1');
         }
     },
 
@@ -649,6 +664,9 @@ var PrestaShift = {
     },
 
     renderStatusTable: function (sourceConfigs, localStatuses) {
+        // Creating statuses is asked for in the scope step; without it a
+        // status with no match here keeps the first one of the list
+        var canCreate = PrestaShift.scopeOn('create_order_states');
         var html = '<div class="ps-space-y-2">';
         $.each(sourceConfigs, function (i, source) {
             html += '<div class="ps-flex-between ps-p-3 ps-border ps-border-slate-200 ps-rounded-md ps-bg-slate-50">';
@@ -668,7 +686,9 @@ var PrestaShift = {
             // Select: Fixed min-width
             html += '<div style="min-width: 250px;">';
             html += '<select name="status_map[' + sourceId + ']" class="ps-input" style="height: 36px; padding: 4px 8px;">';
-            html += '<option value="new"' + (match === 'new' ? ' selected' : '') + '>+ ' + PrestaShift.t('map_create') + '</option>';
+            if (canCreate) {
+                html += '<option value="new"' + (match === 'new' ? ' selected' : '') + '>+ ' + PrestaShift.t('map_create') + '</option>';
+            }
             $.each(localStatuses, function (j, local) {
                 var localId = String(parseInt(local.id_order_state, 10));
                 html += '<option value="' + localId + '"' + (localId === match ? ' selected' : '') + '>' + PrestaShift.escapeHtml(local.name) + '</option>';

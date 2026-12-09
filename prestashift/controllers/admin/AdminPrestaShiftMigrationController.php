@@ -1157,10 +1157,20 @@ class AdminPrestaShiftMigrationController extends ModuleAdminController
             }
         }
         foreach ($created['zones'] as $zone) {
-            $message = $zone['reused']
-                ? $this->module->l('Zone "%1$s" already exists in this shop (ID %2$d). Moved to it as in the old shop — countries: %3$d, states: %4$d.', 'AdminPrestaShiftMigrationController')
-                : $this->module->l('Zone "%1$s" created as in the old shop (ID %2$d). Moved to it — countries: %3$d, states: %4$d.', 'AdminPrestaShiftMigrationController');
+            if (!empty($zone['mapped'])) {
+                if ($zone['countries'] + $zone['states'] === 0) {
+                    continue;
+                }
+                $message = $this->module->l('Zone "%1$s" (ID %2$d): moved to it as in the old shop — countries: %3$d, states: %4$d.', 'AdminPrestaShiftMigrationController');
+            } elseif ($zone['reused']) {
+                $message = $this->module->l('Zone "%1$s" already exists in this shop (ID %2$d). Moved to it as in the old shop — countries: %3$d, states: %4$d.', 'AdminPrestaShiftMigrationController');
+            } else {
+                $message = $this->module->l('Zone "%1$s" created as in the old shop (ID %2$d). Moved to it — countries: %3$d, states: %4$d.', 'AdminPrestaShiftMigrationController');
+            }
             $lines[] = sprintf($message, htmlspecialchars($zone['name'], ENT_QUOTES, 'UTF-8'), $zone['id'], $zone['countries'], $zone['states']);
+        }
+        if ($created['activated'] + $created['deactivated'] > 0) {
+            $lines[] = sprintf($this->module->l('Countries switched on as in the old shop: %1$d, switched off: %2$d.', 'AdminPrestaShiftMigrationController'), $created['activated'], $created['deactivated']);
         }
 
         return $lines;

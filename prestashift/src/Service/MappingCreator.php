@@ -25,10 +25,20 @@ use Validate;
  *
  * A record with the same name already in the target is used instead of a
  * second copy, so running the migration again creates nothing twice.
+ *
+ * Both are asked for in the scope step and off by default: without
+ * scope[create_order_states] no status is created, without
+ * scope[zones_as_source] no zone is created and the countries of the target
+ * are left as they are. With the latter, the countries and states of every
+ * paired zone also move to it, the countries active or not as in the old shop.
  */
 class MappingCreator
 {
     const CREATE = 'new';
+
+    /** Scope switches, off unless ticked: without them nothing is created or moved */
+    const ZONES_SWITCH = 'zones_as_source';
+    const STATES_SWITCH = 'create_order_states';
 
     /** Longest name PrestaShop accepts for an order status or a zone */
     const NAME_LENGTH = 64;
@@ -54,10 +64,22 @@ class MappingCreator
      */
     public function apply(array &$config)
     {
-        $done = ['order_states' => [], 'zones' => []];
-        $states = $this->pending($config, 'status_map', 'orders');
-        $zones = $this->pending($config, 'zone_map', 'carriers');
-        if (empty($states) && empty($zones)) {
+        $done = ['order_states' => [], 'zones' => [], 'activated' => 0, 'deactivated' => 0];
+        $zonesAsSource = $this->switchOn($config, self::ZONES_SWITCH);
+        $createStates = $this->switchOn($config, self::STATES_SWITCH);
+
+        // Without its switch a "new" in a map is ignored, even when the request
+        // carries one: the map then works as it does without this class
+        if (!$createStates) {
+            $this->dropCreate($config, 'status_map');
+        }
+        if (!$zonesAsSource) {
+            $this->dropCreate($config, 'zone_map');
+        }
+
+        $states = $createStates ? $this->pending($config, 'status_map', 'orders') : [];
+        $zones = $zonesAsSource ? $this->pending($config, 'zone_map', null) : [];
+        if (empty($states) && !$zonesAsSource) {
             return $done;
         }
 
@@ -70,9 +92,37 @@ class MappingCreator
             $done['order_states'][] = $state;
         }
 
+        if (!$zonesAsSource) {
+            return $done;
+        }
+
+        $created = [];
         foreach ($zones as $sourceId) {
             $zone = $this->zone($sourceId);
             $config['options']['zone_map'][$sourceId] = $zone['id'];
+            $created[$sourceId] = $zone;
+        }
+
+        // Every zone the mapping step paired, created or already here, takes
+        // the countries and states it had in the old shop. A skipped zone
+        // leaves its countries as they are.
+        $map = isset($config['options']['zone_map']) && is_array($config['options']['zone_map']) ? $config['options']['zone_map'] : [];
+        foreach ($map as $sourceId => $targetId) {
+            if ((int) $sourceId <= 0 || (int) $targetId <= 0) {
+                continue;
+            }
+            $countries = $this->moveCountries((int) $sourceId, (int) $targetId);
+            $done['activated'] += $countries['activated'];
+            $done['deactivated'] += $countries['deactivated'];
+            $zone = isset($created[$sourceId]) ? $created[$sourceId] : [
+                'source' => (int) $sourceId,
+                'id' => (int) $targetId,
+                'name' => (string) Db::getInstance()->getValue('SELECT `name` FROM `' . _DB_PREFIX_ . 'zone` WHERE `id_zone` = ' . (int) $targetId, false),
+                'reused' => true,
+                'mapped' => true,
+            ];
+            $zone['countries'] = $countries['moved'];
+            $zone['states'] = $this->moveStates((int) $sourceId, (int) $targetId);
             $done['zones'][] = $zone;
         }
 
@@ -80,12 +130,36 @@ class MappingCreator
     }
 
     /**
-     * Source ids marked "new" in one of the maps, when its area is migrated.
+     * A box of the scope step that is off unless it was ticked.
+     */
+    private function switchOn(array $config, $name)
+    {
+        return !empty($config['scope'][$name]);
+    }
+
+    /**
+     * Removes the "new" entries of a map.
+     */
+    private function dropCreate(array &$config, $mapKey)
+    {
+        if (!isset($config['options'][$mapKey]) || !is_array($config['options'][$mapKey])) {
+            return;
+        }
+        foreach ($config['options'][$mapKey] as $sourceId => $target) {
+            if ($target === self::CREATE) {
+                unset($config['options'][$mapKey][$sourceId]);
+            }
+        }
+    }
+
+    /**
+     * Source ids marked "new" in one of the maps, when its area is migrated
+     * (no area: always).
      */
     private function pending(array $config, $mapKey, $scopeKey)
     {
         $scope = isset($config['scope']) && is_array($config['scope']) ? $config['scope'] : [];
-        if (!empty($scope) && empty($scope[$scopeKey])) {
+        if ($scopeKey !== null && !empty($scope) && empty($scope[$scopeKey])) {
             return [];
         }
 
@@ -288,33 +362,45 @@ class MappingCreator
             'id' => $id,
             'name' => $name,
             'reused' => $reused,
-            'countries' => $this->moveCountries($sourceId, $id),
-            'states' => $this->moveStates($sourceId, $id),
+            'mapped' => false,
         ];
     }
 
     /**
      * Countries of this shop (matched by ISO code) that were in the zone in
-     * the old shop. Countries the target does not have yet get the zone when
-     * the localization step adds them.
+     * the old shop: they move to it, active or not as they were there.
+     * Countries the target does not have yet get both when the localization
+     * step adds them.
+     *
+     * @return array ['moved' => int, 'activated' => int, 'deactivated' => int]
      */
     private function moveCountries($sourceZone, $targetZone)
     {
-        $ids = [];
-        $rows = $this->conn->query("SELECT `iso_code` FROM `{$this->prefix}country` WHERE `id_zone` = " . (int) $sourceZone)->fetchAll(PDO::FETCH_ASSOC);
+        $result = ['moved' => 0, 'activated' => 0, 'deactivated' => 0];
+        $byActive = [0 => [], 1 => []];
+        $rows = $this->conn->query("SELECT `iso_code`, `active` FROM `{$this->prefix}country` WHERE `id_zone` = " . (int) $sourceZone)->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as $row) {
-            $id = (int) Db::getInstance()->getValue("SELECT `id_country` FROM `" . _DB_PREFIX_ . "country`
+            $target = Db::getInstance()->getRow("SELECT `id_country`, `active` FROM `" . _DB_PREFIX_ . "country`
                 WHERE `iso_code` = '" . pSQL($row['iso_code']) . "'", false);
-            if ($id > 0) {
-                $ids[] = $id;
+            if (empty($target)) {
+                continue;
+            }
+            $active = (int) $row['active'] ? 1 : 0;
+            $byActive[$active][] = (int) $target['id_country'];
+            if ((int) $target['active'] !== $active) {
+                $result[$active ? 'activated' : 'deactivated']++;
             }
         }
-        if (!empty($ids)) {
-            Db::getInstance()->execute('UPDATE `' . _DB_PREFIX_ . 'country` SET `id_zone` = ' . (int) $targetZone . '
+        foreach ($byActive as $active => $ids) {
+            if (empty($ids)) {
+                continue;
+            }
+            Db::getInstance()->execute('UPDATE `' . _DB_PREFIX_ . 'country` SET `id_zone` = ' . (int) $targetZone . ', `active` = ' . (int) $active . '
                 WHERE `id_country` IN (' . implode(',', $ids) . ')');
+            $result['moved'] += count($ids);
         }
 
-        return count($ids);
+        return $result;
     }
 
     /**
