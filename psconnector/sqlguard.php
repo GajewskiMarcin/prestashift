@@ -5,7 +5,7 @@
  * @author    marcingajewski.pl <kontakt@marcingajewski.pl>
  * @copyright 2026 marcingajewski.pl
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
- * @version   1.3.1
+ * @version   1.3.2
  */
 
 if (!defined('_PS_VERSION_')) {
@@ -22,8 +22,8 @@ if (!defined('_PS_VERSION_')) {
  * name in backticks slipped past them while MySQL still ran the statement.
  *
  * Returns null for what cannot be checked safely: an unterminated string or
- * comment, and MySQL's executable comments (slash-star-bang), whose content
- * the server runs as SQL.
+ * comment, and executable comments (MySQL's slash-star-bang and MariaDB's
+ * vendor-tagged form), whose content the server runs as SQL.
  *
  * @param string $sql
  * @param bool $backslashEscapes false when the server runs with NO_BACKSLASH_ESCAPES
@@ -85,7 +85,18 @@ function psconnector_sql_skeleton($sql, $backslashEscapes)
         }
 
         if ($c === '/' && $next === '*') {
-            if ($i + 2 < $len && $sql[$i + 2] === '!') {
+            // Executable comments, whose content the server runs as SQL.
+            // MySQL writes them slash-star-bang; MariaDB has its own form with
+            // a vendor letter in front of the bang, which MySQL then ignores —
+            // and that one used to be stripped here like an ordinary comment,
+            // so on MariaDB the checks below never saw what it carried. The
+            // vendor tag is read as any run of letters, so a tag other than
+            // MariaDB's is refused too instead of being stripped.
+            $tag = $i + 2;
+            while ($tag < $len && ctype_alpha($sql[$tag])) {
+                ++$tag;
+            }
+            if ($tag < $len && $sql[$tag] === '!') {
                 return null;
             }
             $end = strpos($sql, '*/', $i + 2);
