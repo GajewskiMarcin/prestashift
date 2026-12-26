@@ -196,6 +196,11 @@ class CustomerMigrationStep
             try {
                 Db::getInstance()->execute("REPLACE INTO `" . _DB_PREFIX_ . "group_shop` (id_group, id_shop) VALUES ($tid, " . SchemaHelper::getTargetShopId() . ")");
             } catch (Exception $e) {
+                // Not fatal — the group itself is there — but a group the shop
+                // is not attached to is invisible in the back office, which is
+                // worth a line rather than nothing at all.
+                LogService::getInstance()->warning('Customer group ' . $tid . ' could not be attached to this shop: '
+                    . $e->getMessage());
             }
 
             $langs = LanguageMapper::expand(SourceBatch::of($langRows, $sid));

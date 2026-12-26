@@ -109,6 +109,13 @@ class CartMigrationStep
                     $this->rows['customized_data'][(int)$row['id_customization']][] = $row;
                 }
             } catch (\Exception $e) {
+                // A source that has no such table simply has nothing to add
+                // here; a read that failed would otherwise leave this empty
+                // and the records it feeds would migrate without it, in
+                // silence.
+                if (!SourceSchema::absent($e)) {
+                    throw $e;
+                }
             }
         }
     }

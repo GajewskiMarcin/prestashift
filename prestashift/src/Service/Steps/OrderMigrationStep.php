@@ -15,6 +15,7 @@ use PDO;
 use PrestaShift\Service\IdMapper;
 use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
+use PrestaShift\Service\SourceSchema;
 
 class OrderMigrationStep
 {
@@ -122,6 +123,13 @@ class OrderMigrationStep
                     $this->returnDetails[(int)$row['id_order_return']][] = $row;
                 }
             } catch (\Exception $e) {
+                // A source that has no such table simply has nothing to add
+                // here; a read that failed would otherwise leave this empty
+                // and the records it feeds would migrate without it, in
+                // silence.
+                if (!SourceSchema::absent($e)) {
+                    throw $e;
+                }
             }
         }
     }

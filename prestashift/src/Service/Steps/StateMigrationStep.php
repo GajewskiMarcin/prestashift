@@ -75,6 +75,12 @@ class StateMigrationStep
         try {
             SchemaHelper::upsert('state', $row, ['id_state']);
         } catch (\Exception $e) {
+            // A state whose country the target does not have cannot be
+            // written, and that is a reason to skip it rather than to stop
+            // the migration — but not a reason to say nothing: without this
+            // line a shop loses provinces and nobody ever learns why.
+            LogService::getInstance()->warning('State "' . (isset($row['name']) ? $row['name'] : '?')
+                . '" was not migrated: ' . $e->getMessage());
         }
     }
 }

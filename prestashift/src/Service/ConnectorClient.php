@@ -150,7 +150,6 @@ class ConnectorClient
         $params['action'] = $action;
         $params['token'] = $this->token;
         $postFields = http_build_query($params);
-        ++self::$requestCount;
 
         // Auto-retry on rate limiting (429/503). The migration makes many
         // requests to the connector; a source server with a rate limiter
@@ -173,10 +172,17 @@ class ConnectorClient
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $this->verifyCertificate);
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $this->verifyCertificate ? 2 : 0);
 
+            // Counted once, and counted here rather than before the loop.
+            // Both lines of this pair had been left in the file twice, so
+            // every request was added to the total twice and the "time waited
+            // for the source shop" in the log and in the error report was
+            // double what it really was — the number that decides whether a
+            // slow migration is the old shop's fault or ours. The count sat
+            // outside the loop, so a retry added its seconds to that total
+            // without adding itself to the count it is divided by.
+            ++self::$requestCount;
             $started = microtime(true);
-            $started = microtime(true);
-        $response = curl_exec($ch);
-        self::$requestTime += microtime(true) - $started;
+            $response = curl_exec($ch);
             self::$requestTime += microtime(true) - $started;
             $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $curlErrno = curl_errno($ch);
@@ -321,7 +327,13 @@ class ConnectorClient
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $this->verifyCertificate);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $this->verifyCertificate ? 2 : 0);
 
+        // Fetching a file is waiting for the source shop like any other
+        // request, and these are the slow ones. It counted towards the number
+        // of requests but not towards the time, so a migration that spent its
+        // afternoon downloading images reported almost none of it as waiting.
+        $started = microtime(true);
         $response = curl_exec($ch);
+        self::$requestTime += microtime(true) - $started;
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_errno($ch) ? curl_error($ch) : '';
         curl_close($ch);

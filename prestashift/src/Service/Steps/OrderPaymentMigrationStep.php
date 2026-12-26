@@ -14,6 +14,7 @@ use Db;
 use PDO;
 use PrestaShift\Service\IdMapper;
 use PrestaShift\Service\SchemaHelper;
+use PrestaShift\Service\SourceSchema;
 
 /**
  * Payments, invoices and carrier lines of the migrated orders.
@@ -106,6 +107,13 @@ class OrderPaymentMigrationStep
                     $this->rows['order_invoice_tax'][(string)$row['id_order_invoice']][] = $row;
                 }
             } catch (\Exception $e) {
+                // A source that has no such table simply has nothing to add
+                // here; a read that failed would otherwise leave this empty
+                // and the records it feeds would migrate without it, in
+                // silence.
+                if (!SourceSchema::absent($e)) {
+                    throw $e;
+                }
             }
         }
     }

@@ -15,8 +15,9 @@ use PDO;
 use PrestaShift\Service\IdMapper;
 use PrestaShift\Service\LanguageMapper;
 use PrestaShift\Service\SchemaHelper;
-use PrestaShift\Service\StockWriter;
 use PrestaShift\Service\SourceBatch;
+use PrestaShift\Service\SourceSchema;
+use PrestaShift\Service\StockWriter;
 
 class ProductMigrationStep
 {
@@ -88,6 +89,13 @@ class ProductMigrationStep
                 $this->withCombinations[(int)$r['id_product']] = true;
             }
         } catch (\Exception $e) {
+            // A source that has no such table simply has nothing to add
+            // here; a read that failed would otherwise leave this empty
+            // and the records it feeds would migrate without it, in
+            // silence.
+            if (!SourceSchema::absent($e)) {
+                throw $e;
+            }
         }
     }
 
@@ -100,6 +108,13 @@ class ProductMigrationStep
                 $this->accessories[(int)$r['id_product_1']][] = (int)$r['id_product_2'];
             }
         } catch (\Exception $e) {
+            // A source that has no such table simply has nothing to add
+            // here; a read that failed would otherwise leave this empty
+            // and the records it feeds would migrate without it, in
+            // silence.
+            if (!SourceSchema::absent($e)) {
+                throw $e;
+            }
         }
     }
 

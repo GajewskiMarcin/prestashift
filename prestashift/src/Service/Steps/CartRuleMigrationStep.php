@@ -17,6 +17,7 @@ use PrestaShift\Service\LanguageMapper;
 use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
 use PrestaShift\Service\SourceBatch;
+use PrestaShift\Service\SourceSchema;
 
 /**
  * Vouchers with everything that limits them: customer, countries, groups,
@@ -102,6 +103,13 @@ class CartRuleMigrationStep
                     $this->combinationRows[(int)$r['id_cart_rule_2']][] = $r;
                 }
             } catch (\Exception $e) {
+                // A source that has no such table simply has nothing to add
+                // here; a read that failed would otherwise leave this empty
+                // and the records it feeds would migrate without it, in
+                // silence.
+                if (!SourceSchema::absent($e)) {
+                    throw $e;
+                }
             }
         }
 
