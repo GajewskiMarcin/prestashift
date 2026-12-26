@@ -79,6 +79,16 @@
                 <input type="text" name="db_prefix" class="ps-input" value="ps_" style="max-width: 120px;">
                 <p class="ps-text-xs ps-text-slate-500" style="margin-top: 0.25rem;">{l s='Default database table prefix' mod='prestashift'}</p>
             </div>
+
+            <div class="ps-space-y-2" style="margin-top: 1.5rem;">
+                {* The hidden field sends 0 when the box is unticked; a checkbox alone sends nothing *}
+                <input type="hidden" name="verify_tls" value="0">
+                <label class="ps-font-medium ps-text-slate-700" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                    <input type="checkbox" name="verify_tls" value="1" checked>
+                    <i class="icon-lock"></i> {l s='Verify the old shop\'s certificate' mod='prestashift'}
+                </label>
+                <p class="ps-text-xs ps-text-slate-500" style="margin-top: 0.25rem;">{l s='Leave this on. Untick it only if the old shop has an expired or self-signed certificate — without the check, anything between the two shops can answer in the old shop\'s place and hand this migration whatever data it likes.' mod='prestashift'}</p>
+            </div>
         </form>
     </div>
 

@@ -12,7 +12,9 @@ namespace PrestaShift\Service\Steps;
 
 use PDO;
 use PrestaShift\Service\IdMapper;
+use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
+use PrestaShift\Service\SourceSchema;
 
 /**
  * States / regions: matched by ISO code within their country, added only when
@@ -35,6 +37,14 @@ class StateMigrationStep
             try {
                 $rows = $this->db_connection->query("SELECT * FROM `{$this->prefix}state` ORDER BY `id_state` ASC")->fetchAll(PDO::FETCH_ASSOC);
             } catch (\Exception $e) {
+                // A source shop without this table has nothing to migrate
+                // here. Anything else — a timeout, a dropped connection —
+                // must not be written down as a step that finished.
+                if (!SourceSchema::absent($e)) {
+                    throw $e;
+                }
+                LogService::getInstance()->warning('States: the source shop has no such table — nothing to migrate for this step.');
+
                 return ['count' => 0, 'finished' => true];
             }
 

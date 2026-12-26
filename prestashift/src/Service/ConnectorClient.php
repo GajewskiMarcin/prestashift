@@ -17,6 +17,21 @@ class ConnectorClient
     private $url;
     private $token;
 
+    /**
+     * Whether the source shop's TLS certificate has to be a valid one.
+     *
+     * Both calls used to pass CURLOPT_SSL_VERIFYPEER false, which turns an
+     * https:// address into a promise and nothing more: anything that can sit
+     * between the two shops may answer in the source's place with a
+     * certificate it wrote itself, read the token out of the request header
+     * and hand back whatever rows it likes — which the migration then writes
+     * into the new shop. Verification is on unless the operator turns it off
+     * for a source whose certificate really is broken.
+     *
+     * @var bool
+     */
+    private $verifyCertificate = true;
+
     /** @var array what the last request to the source shop did — for error reports */
     private static $lastRequest = [];
 
@@ -56,10 +71,11 @@ class ConnectorClient
         return self::$lastRequest;
     }
 
-    public function __construct($url, $token)
+    public function __construct($url, $token, $verifyCertificate = true)
     {
         $this->url = rtrim($url, '/');
         $this->token = $token;
+        $this->verifyCertificate = (bool) $verifyCertificate;
     }
 
     /**
@@ -154,8 +170,8 @@ class ConnectorClient
                 'X-PS-Connector-Token: ' . $this->token
             ]);
             curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $this->verifyCertificate);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $this->verifyCertificate ? 2 : 0);
 
             $started = microtime(true);
             $started = microtime(true);
@@ -187,6 +203,18 @@ class ConnectorClient
             // its knees and leaves the user watching a frozen progress bar for
             // two minutes, so a timeout gets one retry instead of three.
             if ($response === false || $curlError !== '' || $httpCode === 0) {
+                // A certificate that does not check out is not a blip: retrying
+                // gives the same answer, and the operator is the only one who
+                // can say whether it is a broken certificate or someone else
+                // answering. Say which it is instead of three retries and a
+                // message about the connection being dropped.
+                if ($this->verifyCertificate && in_array($curlErrno, [35, 51, 58, 59, 60, 77, 83], true)) {
+                    throw new Exception('Connector Error: the certificate of ' . $this->url . ' could not be verified ('
+                        . $curlError . '). The token and everything the old shop sends would travel to whoever'
+                        . ' answered. Fix the certificate on the source shop, or — if you know the certificate is'
+                        . ' simply expired or self-signed and the connection is one you trust — untick "Verify the'
+                        . " old shop's certificate\" in the connection step and try again.");
+                }
                 $timedOut = $curlErrno === (defined('CURLE_OPERATION_TIMEDOUT') ? CURLE_OPERATION_TIMEDOUT : 28);
                 $allowed = $timedOut ? 1 : count($backoff);
                 if ($attempt < $allowed) {
@@ -290,7 +318,8 @@ class ConnectorClient
             'X-PS-Connector-Token: ' . $this->token
         ]);
         curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $this->verifyCertificate);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $this->verifyCertificate ? 2 : 0);
 
         $response = curl_exec($ch);
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

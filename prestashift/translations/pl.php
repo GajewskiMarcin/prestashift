@@ -424,6 +424,8 @@ $translations = array(
     'Abandoned Carts' => 'Porzucone koszyki',
     'Carts that never became an order. Untick on shops with thousands of them.' => 'Koszyki, z których nigdy nie powstało zamówienie. Odznacz w sklepach, które mają ich tysiące.',
     'Migrating abandoned carts (Offset: %d)...' => 'Migrowanie porzuconych koszyków (Offset: %d)...',
+    'Verify the old shop\'s certificate' => 'Sprawdzaj certyfikat starego sklepu',
+    'Leave this on. Untick it only if the old shop has an expired or self-signed certificate — without the check, anything between the two shops can answer in the old shop\'s place and hand this migration whatever data it likes.' => 'Zostaw włączone. Wyłącz tylko wtedy, gdy stary sklep ma przeterminowany lub samodzielnie podpisany certyfikat — bez tego sprawdzenia ktokolwiek po drodze między sklepami może odpowiedzieć zamiast starego sklepu i podać tej migracji dowolne dane.',
 );
 
 // Map of Phrases to Contexts (Generated from Scan)

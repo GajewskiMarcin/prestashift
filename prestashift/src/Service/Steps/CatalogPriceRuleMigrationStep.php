@@ -13,7 +13,9 @@ namespace PrestaShift\Service\Steps;
 use Db;
 use PDO;
 use PrestaShift\Service\IdMapper;
+use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
+use PrestaShift\Service\SourceSchema;
 
 /**
  * Catalog price rules (table specific_price_rule) with their conditions.
@@ -46,6 +48,14 @@ class CatalogPriceRuleMigrationStep
         try {
             $items = $this->db_connection->query("SELECT * FROM `{$this->prefix}specific_price_rule` ORDER BY `id_specific_price_rule` ASC LIMIT $limit OFFSET $offset")->fetchAll(PDO::FETCH_ASSOC);
         } catch (\Exception $e) {
+            // A source shop without this table has nothing to migrate
+            // here. Anything else — a timeout, a dropped connection —
+            // must not be written down as a step that finished.
+            if (!SourceSchema::absent($e)) {
+                throw $e;
+            }
+            LogService::getInstance()->warning('Catalog price rules: the source shop has no such table — nothing to migrate for this step.');
+
             return ['count' => 0, 'finished' => true];
         }
 
@@ -120,6 +130,14 @@ class CatalogPriceRuleMigrationStep
                 LEFT JOIN `{$this->prefix}specific_price_rule_condition` c ON c.id_specific_price_rule_condition_group = g.id_specific_price_rule_condition_group
                 WHERE g.id_specific_price_rule = $sid")->fetchAll(PDO::FETCH_ASSOC);
         } catch (\Exception $e) {
+            // null means "this rule cannot be translated, skip it", which is
+            // the right answer for a source that has no condition tables at
+            // all. A read that failed is not that answer: it would drop a
+            // rule that exists, quietly.
+            if (!SourceSchema::absent($e)) {
+                throw $e;
+            }
+
             return null;
         }
 

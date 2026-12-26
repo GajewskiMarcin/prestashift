@@ -169,7 +169,10 @@ class MigrationManager
                     $endpoint = ConnectorClient::endpointUrl($config['source_url']);
                 }
 
-                $this->db_connection = new ConnectorClient($endpoint, $config['bridge_token'] ?? '');
+                // Absent from a saved session written before the option
+                // existed, and from a hand-made request: verify in both cases.
+                $verify = !isset($config['verify_tls']) || (string) $config['verify_tls'] !== '0';
+                $this->db_connection = new ConnectorClient($endpoint, $config['bridge_token'] ?? '', $verify);
             }
         }
         return $this->db_connection;

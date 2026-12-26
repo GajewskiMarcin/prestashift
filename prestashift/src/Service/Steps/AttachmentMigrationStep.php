@@ -18,6 +18,7 @@ use PrestaShift\Service\LogService;
 use PrestaShift\Service\LanguageMapper;
 use PrestaShift\Service\SchemaHelper;
 use PrestaShift\Service\SourceBatch;
+use PrestaShift\Service\TargetPath;
 use Tools;
 
 class AttachmentMigrationStep
@@ -118,7 +119,19 @@ class AttachmentMigrationStep
      */
     private function downloadFile($fileHash, $expectedSize = 0)
     {
-        $targetPath = constant('_PS_DOWNLOAD_DIR_') . $fileHash;
+        $log = LogService::getInstance();
+
+        // The name comes from the source shop, and it used to be pasted onto
+        // the downloads directory as it stood — so the source decided where
+        // the file landed, this shop's own directories included.
+        $targetPath = TargetPath::under(constant('_PS_DOWNLOAD_DIR_'), $fileHash);
+        if ($targetPath === null) {
+            $log->warning('Attachment file "' . $fileHash . '" was not fetched: that name does not stay inside the'
+                . ' downloads directory of this shop. The attachment itself is migrated; copy the file by hand.');
+
+            return;
+        }
+
         // A file that is already there and the right size needs no fetching.
         // One of the wrong size does: that is how a shop repairs itself after a
         // run that saved a 403 page over its attachments, which "skip whatever
@@ -128,7 +141,6 @@ class AttachmentMigrationStep
             return;
         }
 
-        $log = LogService::getInstance();
         $content = false;
 
         if ($this->db_connection instanceof ConnectorClient) {

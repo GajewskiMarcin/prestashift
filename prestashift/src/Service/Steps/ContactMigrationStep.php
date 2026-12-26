@@ -14,8 +14,10 @@ use Db;
 use PDO;
 use PrestaShift\Service\IdMapper;
 use PrestaShift\Service\LanguageMapper;
+use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
 use PrestaShift\Service\SourceBatch;
+use PrestaShift\Service\SourceSchema;
 
 class ContactMigrationStep
 {
@@ -38,6 +40,14 @@ class ContactMigrationStep
             try {
                 $rows = $this->db_connection->query("SELECT * FROM `{$this->prefix}contact` ORDER BY `id_contact` ASC")->fetchAll(PDO::FETCH_ASSOC);
             } catch (\Exception $e) {
+                // A source shop without this table has nothing to migrate
+                // here. Anything else — a timeout, a dropped connection —
+                // must not be written down as a step that finished.
+                if (!SourceSchema::absent($e)) {
+                    throw $e;
+                }
+                LogService::getInstance()->warning('Contacts: the source shop has no such table — nothing to migrate for this step.');
+
                 return ['count' => 0, 'finished' => true];
             }
 

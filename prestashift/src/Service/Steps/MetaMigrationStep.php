@@ -14,8 +14,10 @@ use Db;
 use PDO;
 use PrestaShift\Service\IdMapper;
 use PrestaShift\Service\LanguageMapper;
+use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
 use PrestaShift\Service\SourceBatch;
+use PrestaShift\Service\SourceSchema;
 
 /**
  * SEO meta of shop pages. The page name is unique: a page the target already
@@ -47,6 +49,14 @@ class MetaMigrationStep
         try {
             $items = $this->db_connection->query("SELECT * FROM `{$this->prefix}meta` ORDER BY id_meta ASC")->fetchAll(PDO::FETCH_ASSOC);
         } catch (\Exception $e) {
+            // A source shop without this table has nothing to migrate
+            // here. Anything else — a timeout, a dropped connection —
+            // must not be written down as a step that finished.
+            if (!SourceSchema::absent($e)) {
+                throw $e;
+            }
+            LogService::getInstance()->warning('Meta pages: the source shop has no such table — nothing to migrate for this step.');
+
             return ['count' => 0, 'finished' => true];
         }
 

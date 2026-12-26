@@ -12,7 +12,10 @@ namespace PrestaShift\Service\Steps;
 
 use PDO;
 use PrestaShift\Service\IdMapper;
+use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
+use PrestaShift\Service\SourceSchema;
+use PrestaShift\Service\TargetPath;
 
 class ProductDownloadMigrationStep
 {
@@ -36,6 +39,14 @@ class ProductDownloadMigrationStep
             $stmt = $this->db_connection->query($sql);
             $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (\Exception $e) {
+            // A source shop without this table has nothing to migrate
+            // here. Anything else — a timeout, a dropped connection —
+            // must not be written down as a step that finished.
+            if (!SourceSchema::absent($e)) {
+                throw $e;
+            }
+            LogService::getInstance()->warning('Virtual product files: the source shop has no such table — nothing to migrate for this step.');
+
             return ['count' => 0, 'finished' => true];
         }
 
@@ -62,12 +73,26 @@ class ProductDownloadMigrationStep
         // Files are stored under a hash name, not an id
         if (!$this->skip_files && !empty($data['filename'])) {
             try {
+                if (!defined('_PS_DOWNLOAD_DIR_')) {
+                    define('_PS_DOWNLOAD_DIR_', _PS_ROOT_DIR_ . '/download/');
+                }
+                // The source shop names this file, so it decided where it
+                // landed until the name was checked against the directory it
+                // is supposed to stay in. Checked before the file is fetched:
+                // there is no reason to carry over bytes with nowhere to put
+                // them, and it is one line in the log either way.
+                $targetPath = TargetPath::under(_PS_DOWNLOAD_DIR_, $data['filename']);
+                if ($targetPath === null) {
+                    LogService::getInstance()->warning('Virtual product file "' . $data['filename'] . '" was not'
+                        . ' written: that name does not stay inside the downloads directory of this shop. The'
+                        . ' product is migrated; copy the file by hand.');
+
+                    return;
+                }
+
                 $sourceFile = $this->db_connection->getFile('download/' . $data['filename']);
                 if ($sourceFile) {
-                    if (!defined('_PS_DOWNLOAD_DIR_')) {
-                        define('_PS_DOWNLOAD_DIR_', _PS_ROOT_DIR_ . '/download/');
-                    }
-                    @file_put_contents(_PS_DOWNLOAD_DIR_ . $data['filename'], $sourceFile);
+                    @file_put_contents($targetPath, $sourceFile);
                 }
             } catch (\Exception $e) {
             }

@@ -13,8 +13,10 @@ namespace PrestaShift\Service\Steps;
 use Db;
 use PDO;
 use PrestaShift\Service\IdMapper;
+use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
 use PrestaShift\Service\SourceBatch;
+use PrestaShift\Service\SourceSchema;
 
 class WishlistMigrationStep
 {
@@ -39,6 +41,14 @@ class WishlistMigrationStep
         try {
             $items = $this->getData($offset, $limit);
         } catch (\Exception $e) {
+            // A source shop without this table has nothing to migrate
+            // here. Anything else — a timeout, a dropped connection —
+            // must not be written down as a step that finished.
+            if (!SourceSchema::absent($e)) {
+                throw $e;
+            }
+            LogService::getInstance()->warning('Wishlists: the source shop has no such table — nothing to migrate for this step.');
+
             return ['count' => 0, 'finished' => true];
         }
 

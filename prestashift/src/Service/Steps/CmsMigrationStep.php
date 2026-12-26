@@ -14,11 +14,17 @@ use Db;
 use PDO;
 use PrestaShift\Service\IdMapper;
 use PrestaShift\Service\LanguageMapper;
+use PrestaShift\Service\LogService;
 use PrestaShift\Service\SchemaHelper;
 use PrestaShift\Service\SourceBatch;
+use PrestaShift\Service\TargetPath;
 
 class CmsMigrationStep
 {
+    /** What a file under img/cms/ may be. A page's <img src> that names
+     * anything else is not an image this shop should be writing. */
+    private static $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg'];
+
     private $db_connection;
     private $prefix;
 
@@ -156,6 +162,10 @@ class CmsMigrationStep
             if (preg_match_all($pattern, $html, $matches)) {
                 foreach ($matches[2] as $filename) {
                     $filename = trim($filename);
+                    // A cache-buster or an anchor is part of the address, not
+                    // of the file name: "photo.jpg?v=2" is still photo.jpg
+                    $cut = strcspn($filename, '?#');
+                    $filename = substr($filename, 0, $cut);
                     if (!empty($filename)) {
                         $files[$filename] = true;
                     }
@@ -171,7 +181,16 @@ class CmsMigrationStep
         }
 
         foreach (array_keys($files) as $filename) {
-            $targetPath = $cmsImgDir . $filename;
+            // This name was read out of the source shop's own page content,
+            // where anything between the quotes of an <img src> counts. Pasted
+            // onto the CMS image directory it put the file wherever the source
+            // asked for, with the source's content inside it.
+            $targetPath = TargetPath::under($cmsImgDir, $filename, self::$imageExtensions, true);
+            if ($targetPath === null) {
+                LogService::getInstance()->warning('CMS image "' . $filename . '" was not fetched: that name does not'
+                    . ' stay inside img/cms/ of this shop, or it is not an image. The page itself is migrated.');
+                continue;
+            }
 
             $dir = dirname($targetPath);
             if (!is_dir($dir)) {

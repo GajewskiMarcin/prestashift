@@ -368,6 +368,8 @@ $translations = array(
     'Rewrite rules regeneration failed — turn friendly URLs off and on again in Shop Parameters > Traffic & SEO' => 'La régénération des règles de réécriture a échoué — désactivez puis réactivez les URL simplifiées dans Paramètres de la boutique > Trafic & SEO',
     'The address of the old shop, for example https://myshop.com. The module adds the connector path itself.' => 'L\'adresse de l\'ancienne boutique, par exemple https://maboutique.com. Le module ajoute lui-même le chemin du connecteur.',
     'The source is a multistore installation with %1$d shops. Only the data of shop "%2$s" (id %3$d) will be migrated — the other shops are ignored.' => 'La boutique source est une installation multiboutique avec %1$d boutiques. Seules les données de la boutique « %2$s » (id %3$d) seront migrées — les autres boutiques sont ignorées.',
+    'Verify the old shop\'s certificate' => 'Vérifier le certificat de l\'ancienne boutique',
+    'Leave this on. Untick it only if the old shop has an expired or self-signed certificate — without the check, anything between the two shops can answer in the old shop\'s place and hand this migration whatever data it likes.' => 'Laissez cette option activée. Ne la décochez que si l\'ancienne boutique a un certificat expiré ou auto-signé : sans cette vérification, n\'importe quel intermédiaire entre les deux boutiques peut répondre à la place de l\'ancienne boutique et fournir à cette migration les données de son choix.',
 );
 
 // Contexts shared by every language file

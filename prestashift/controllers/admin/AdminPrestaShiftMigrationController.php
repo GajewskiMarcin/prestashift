@@ -236,6 +236,7 @@ class AdminPrestaShiftMigrationController extends ModuleAdminController
                     'use_bridge' => 1,
                     'bridge_url' => $sourceUrl . '/modules/psconnector/api.php',
                     'bridge_token' => Tools::getValue('bridge_token'),
+                    'verify_tls' => Tools::getValue('verify_tls', 1),
                     'db_prefix' => Tools::getValue('db_prefix', 'ps_'),
                     'source_url' => $sourceUrl,
                 ];
@@ -493,6 +494,7 @@ class AdminPrestaShiftMigrationController extends ModuleAdminController
                 $config['db_pass'] = Tools::getValue('db_pass', '');
             } else {
                 $config['bridge_token'] = Tools::getValue('bridge_token');
+                $config['verify_tls'] = Tools::getValue('verify_tls', 1);
             }
 
             $manager = new \PrestaShift\Service\MigrationManager();
@@ -580,6 +582,7 @@ class AdminPrestaShiftMigrationController extends ModuleAdminController
         } else {
             $config['use_bridge'] = 1;
             $config['bridge_token'] = Tools::getValue('bridge_token');
+            $config['verify_tls'] = Tools::getValue('verify_tls', 1);
         }
 
         // Status mapping is sent as separate POST field, merge into options
@@ -980,6 +983,7 @@ class AdminPrestaShiftMigrationController extends ModuleAdminController
                 $config['db_pass'] = Tools::getValue('db_pass', '');
             } else {
                 $config['bridge_token'] = Tools::getValue('bridge_token');
+                $config['verify_tls'] = Tools::getValue('verify_tls', 1);
             }
 
             $manager = new \PrestaShift\Service\MigrationManager();
@@ -1045,6 +1049,7 @@ class AdminPrestaShiftMigrationController extends ModuleAdminController
                 $config['db_pass'] = Tools::getValue('db_pass', '');
             } else {
                 $config['bridge_token'] = Tools::getValue('bridge_token');
+                $config['verify_tls'] = Tools::getValue('verify_tls', 1);
             }
 
             $manager = new \PrestaShift\Service\MigrationManager();

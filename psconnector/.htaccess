@@ -10,3 +10,18 @@
         Require all denied
     </IfModule>
 </FilesMatch>
+
+<Files "api.php">
+    # PrestaShop's own modules/.htaccess denies direct access to PHP files on
+    # some hosts, and some hosts add a rule of their own. This endpoint is the
+    # whole point of the module and it has to answer the migration module on
+    # the new shop; it refuses every request without the token on its own.
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Allow from all
+    </IfModule>
+
+    <IfModule mod_authz_core.c>
+        Require all granted
+    </IfModule>
+</Files>
