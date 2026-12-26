@@ -96,6 +96,15 @@
                         </div>
                     </label>
                     <label class="ps-checkbox-wrapper">
+                        {* Off unless ticked: the mapping step then only offers the statuses this shop has *}
+                        <input type="hidden" name="scope[create_order_states]" value="0">
+                        <input type="checkbox" name="scope[create_order_states]" value="1" class="ps-checkbox-input" data-requires="orders">
+                        <div>
+                            <span class="ps-font-medium ps-text-slate-900">{l s='Create missing order statuses' mod='prestashift'}</span>
+                            <p class="ps-text-xs ps-text-slate-500">{l s='The order statuses this shop lacks are created as in the old shop.' mod='prestashift'}</p>
+                        </div>
+                    </label>
+                    <label class="ps-checkbox-wrapper">
                         <input type="checkbox" name="scope[messages]" value="1" checked class="ps-checkbox-input" data-requires="customers">
                         <span class="ps-font-medium ps-text-slate-900">{l s='Customer Messages' mod='prestashift'}</span>
                     </label>
@@ -121,6 +130,15 @@
                         <div>
                              <span class="ps-font-medium ps-text-slate-900">{l s='Localization' mod='prestashift'}</span>
                              <p class="ps-text-xs ps-text-slate-500">{l s='Currencies, Languages, Countries, Zones, States/Regions' mod='prestashift'}</p>
+                        </div>
+                    </label>
+                    <label class="ps-checkbox-wrapper">
+                        {* Off unless ticked: zones are then only mapped to the zones of this shop, and its countries are left as they are *}
+                        <input type="hidden" name="scope[zones_as_source]" value="0">
+                        <input type="checkbox" name="scope[zones_as_source]" value="1" class="ps-checkbox-input">
+                        <div>
+                            <span class="ps-font-medium ps-text-slate-900">{l s='Zones and countries as in the old shop' mod='prestashift'}</span>
+                            <p class="ps-text-xs ps-text-slate-500">{l s='Creates the zones this shop lacks and moves its countries to the zone they had in the old shop, active or not as they were there. This changes the delivery areas of the carriers.' mod='prestashift'}</p>
                         </div>
                     </label>
                     <label class="ps-checkbox-wrapper">
