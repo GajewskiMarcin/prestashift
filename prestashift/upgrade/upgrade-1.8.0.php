@@ -6,14 +6,14 @@
  * @copyright 2026 marcingajewski.pl
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  * @attribution PrestaShift by Marcin Gajewski (marcingajewski.pl). Keep the Attribution Notice in prestashift.php — AFL-3.0 section 6.
- * @version   1.7.5
+ * @version   1.8.0
  */
 if (!defined('_PS_VERSION_')) {
     exit;
 }
 
 /**
- * 1.7.5 — what the old shop sends is data, not instructions.
+ * 1.8.0 — what the old shop sends is data, not instructions.
  *
  * Three things the module took from the source shop at face value: the names
  * of the files it writes, the names it builds the mapping tables out of, and
@@ -27,7 +27,7 @@ if (!defined('_PS_VERSION_')) {
  *
  * @return bool
  */
-function upgrade_module_1_7_5($module)
+function upgrade_module_1_8_0($module)
 {
     return true;
 }

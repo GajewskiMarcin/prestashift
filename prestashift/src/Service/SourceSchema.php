@@ -6,7 +6,7 @@
  * @copyright 2026 marcingajewski.pl
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  * @attribution PrestaShift by Marcin Gajewski (marcingajewski.pl). Keep the Attribution Notice in prestashift.php — AFL-3.0 section 6.
- * @version   1.7.5
+ * @version   1.8.0
  */
 namespace PrestaShift\Service;
 
